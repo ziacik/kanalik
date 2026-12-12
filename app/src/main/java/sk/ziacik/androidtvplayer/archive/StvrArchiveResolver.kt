@@ -73,7 +73,7 @@ class StvrArchiveResolver(
 		val programme = section.findProgrammeAt(expectedTime)
 
 		val finalUrl = programme.programmeUrl?.let { url ->
-			httpClient.finalUrl(url, headers)
+			if (ARCHIVE_EPISODE_URL_REGEX.matches(url)) url else httpClient.finalUrl(url, headers)
 		}
 		val archiveId = finalUrl
 			?.let { ARCHIVE_EPISODE_URL_REGEX.matchEntire(it) }
@@ -124,8 +124,9 @@ class StvrArchiveResolver(
 	private fun String.channelSection(channel: TvChannel): String {
 		val heading = channel.archiveHeading()
 			?: throw StreamResolveException("STVR archive is not configured for channel")
+		val headingPattern = if (heading == ":24") ":?24" else Regex.escape(heading)
 		val headingMatch = Regex(
-			"<h(?<level>[1-6])[^>]*>\\s*${Regex.escape(heading)}\\s*</h[1-6]>",
+			"<h(?<level>[1-6])[^>]*>\\s*$headingPattern\\s*</h[1-6]>",
 			setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
 		).find(this) ?: return ""
 		val headingLevel = requireNotNull(headingMatch.groups["level"]).value
@@ -162,11 +163,18 @@ class StvrArchiveResolver(
 		}
 
 		val timeMatch = matchingTimes.single()
-		val programmeLink = PROGRAMME_LINK_REGEX.find(this, timeMatch.range.last + 1)
-			?: return ProgrammeMatch(programmeUrl = null, timeMatches = 1)
+		val entryStart = timeMatch.range.last + 1
+		val entryEnd = PROGRAM_TIME_REGEX.find(this, entryStart)?.range?.first ?: length
+		val entry = substring(entryStart, entryEnd)
+		val paths = PROGRAMME_LINK_REGEX.findAll(entry)
+			.map { requireNotNull(it.groups["path"]).value }
+			.distinct()
+			.toList()
+		val archivePaths = paths.filter { it.startsWith("/televizia/archiv/", ignoreCase = true) }
+		val path = if (archivePaths.isNotEmpty()) archivePaths.singleOrNull() else paths.singleOrNull()
 
 		return ProgrammeMatch(
-			programmeUrl = STVR_BASE_URL + requireNotNull(programmeLink.groups["path"]).value,
+			programmeUrl = path?.let { STVR_BASE_URL + it },
 			timeMatches = 1,
 		)
 	}
@@ -210,7 +218,7 @@ class StvrArchiveResolver(
 			""">\s*(?<time>(?:[01]\d|2[0-3]):[0-5]\d)\s*<""",
 		)
 		val PROGRAMME_LINK_REGEX = Regex(
-			"""href\s*=\s*["'](?:https?://www\.stvr\.sk)?(?<path>/televizia/program/\d+/\d+)(?:[^\d]|$)""",
+			"""href\s*=\s*["'](?:https?://www\.stvr\.sk)?(?<path>/televizia/(?:program|archiv)/\d+/\d+)/?["']""",
 			RegexOption.IGNORE_CASE,
 		)
 		val ARCHIVE_EPISODE_URL_REGEX = Regex(
