@@ -12,6 +12,7 @@ sealed interface RemoteCommand {
     data class NumericDigit(val digit: Int) : RemoteCommand
     data object ChannelUp : RemoteCommand
     data object ChannelDown : RemoteCommand
+    data object LastChannel : RemoteCommand
     data object OpenMiniEpg : RemoteCommand
     data object MiniEpgUp : RemoteCommand
     data object MiniEpgDown : RemoteCommand
@@ -35,7 +36,8 @@ sealed interface RemoteCommand {
 fun RemoteCommand.isChannelSelection(): Boolean =
     this is RemoteCommand.NumericDigit ||
         this == RemoteCommand.ChannelUp ||
-        this == RemoteCommand.ChannelDown
+        this == RemoteCommand.ChannelDown ||
+        this == RemoteCommand.LastChannel
 
 fun RemoteCommand.overlayTimeoutMs(): Long? = when (this) {
     RemoteCommand.ShowOverlay -> OverlayController.OK_TIMEOUT_MS
@@ -56,6 +58,7 @@ class RemoteCommandMapper {
         overlayVisible: Boolean,
         focusedControl: FocusedControl,
         miniEpgVisible: Boolean = false,
+        channelNavigation: Boolean = true,
     ): RemoteCommand {
         keyCode.toNumericDigit()?.let(RemoteCommand::NumericDigit)?.let { return it }
 
@@ -84,6 +87,15 @@ class RemoteCommandMapper {
                 -> RemoteCommand.SelectMiniEpgChannel
                 KeyEvent.KEYCODE_BACK -> RemoteCommand.CloseMiniEpg
                 else -> RemoteCommand.Ignore
+            }
+        }
+
+        if (!overlayVisible && channelNavigation) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> return RemoteCommand.ChannelUp
+                KeyEvent.KEYCODE_DPAD_DOWN -> return RemoteCommand.ChannelDown
+                KeyEvent.KEYCODE_DPAD_LEFT -> return RemoteCommand.OpenMiniEpg
+                KeyEvent.KEYCODE_DPAD_RIGHT -> return RemoteCommand.LastChannel
             }
         }
 

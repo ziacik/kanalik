@@ -252,12 +252,17 @@ fun PlayerScreen(
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
+                val channelNavigation = !controller.isArchivePlayback
+                // A channel-change banner is informational, not an interactive OSD.
+                val navigationOverlayVisible = overlayController.visible.value &&
+                    (!channelNavigation || !overlayController.isChannelBanner || keyCode == KeyEvent.KEYCODE_BACK)
                 if (!shouldHandleRemoteKeyEvent(
                         action = event.nativeKeyEvent.action,
                         keyCode = keyCode,
                         miniEpgVisible = miniEpgVisible,
-                        overlayVisible = overlayVisible,
+                        overlayVisible = navigationOverlayVisible,
                         focusedControl = focusedControl,
+                        channelNavigation = channelNavigation,
                     )
                 ) {
                     return@onPreviewKeyEvent false
@@ -265,9 +270,10 @@ fun PlayerScreen(
 
                 val command = commandMapper.map(
                     keyCode = keyCode,
-                    overlayVisible = overlayVisible,
+                    overlayVisible = navigationOverlayVisible,
                     focusedControl = focusedControl,
                     miniEpgVisible = miniEpgVisible,
+                    channelNavigation = channelNavigation,
                 )
                 if (state is PlayerUiState.CredentialsRequired && !command.isChannelSelection()) {
                     return@onPreviewKeyEvent false
@@ -286,7 +292,8 @@ fun PlayerScreen(
                 if (
                     horizontalSeekDirection != null &&
                     !miniEpgVisible &&
-                    (!overlayVisible || focusedControl == FocusedControl.TIMELINE)
+                    ((!navigationOverlayVisible && !channelNavigation) ||
+                        (navigationOverlayVisible && focusedControl == FocusedControl.TIMELINE))
                 ) {
                     when (event.nativeKeyEvent.action) {
                         KeyEvent.ACTION_DOWN -> {
@@ -342,6 +349,15 @@ fun PlayerScreen(
                         scrubPositionMs = null
                         overlayController.showUntilProgramTitleReady()
                         controller.channelDown()
+                    }
+                    RemoteCommand.LastChannel -> {
+                        if (controller.lastChannel()) {
+                            miniEpgVisible = false
+                            miniEpgSelectedChannel = null
+                            seekPreviewMs = null
+                            scrubPositionMs = null
+                            overlayController.showUntilProgramTitleReady()
+                        }
                     }
                     RemoteCommand.OpenMiniEpg -> {
                         val currentProgramme = state.currentProgramOrNull()
@@ -701,12 +717,14 @@ internal fun shouldHandleRemoteKeyEvent(
     miniEpgVisible: Boolean,
     overlayVisible: Boolean = true,
     focusedControl: FocusedControl = FocusedControl.TIMELINE,
+    channelNavigation: Boolean = true,
 ): Boolean {
     val miniEpgVerticalNavigation = miniEpgVisible &&
         (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
     val timelineScrub = !miniEpgVisible &&
         (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) &&
-        (!overlayVisible || focusedControl == FocusedControl.TIMELINE)
+        ((!overlayVisible && !channelNavigation) ||
+            (overlayVisible && focusedControl == FocusedControl.TIMELINE))
 
     return when {
         miniEpgVerticalNavigation -> action == KeyEvent.ACTION_DOWN

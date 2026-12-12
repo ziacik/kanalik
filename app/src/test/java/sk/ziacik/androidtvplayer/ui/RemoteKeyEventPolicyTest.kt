@@ -68,8 +68,17 @@ class RemoteKeyEventPolicyTest {
                 miniEpgVisible = false,
                 overlayVisible = false,
                 focusedControl = FocusedControl.PLAY_PAUSE,
+                channelNavigation = false,
             ),
         )
+    }
+
+    @Test
+    fun `hidden live horizontal commands run only on key up`() {
+        listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT).forEach { key ->
+            assertFalse(shouldHandleRemoteKeyEvent(KeyEvent.ACTION_DOWN, key, false, overlayVisible = false))
+            assertTrue(shouldHandleRemoteKeyEvent(KeyEvent.ACTION_UP, key, false, overlayVisible = false))
+        }
     }
 
     @Test

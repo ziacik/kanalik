@@ -16,14 +16,20 @@ class OverlayController(
 
     private var hideJob: Job? = null
     private var waitingForProgramTitle = false
+    private var channelBanner = false
+
+    val isChannelBanner: Boolean
+        get() = mutableVisible.value && channelBanner
 
     fun show(durationMs: Long = NORMAL_TIMEOUT_MS) {
+        channelBanner = false
         waitingForProgramTitle = false
         mutableVisible.value = true
         scheduleHide(durationMs)
     }
 
     fun showUntilProgramTitleReady() {
+        channelBanner = true
         waitingForProgramTitle = true
         mutableVisible.value = true
         hideJob?.cancel()
@@ -37,6 +43,7 @@ class OverlayController(
     }
 
     fun hide() {
+        channelBanner = false
         waitingForProgramTitle = false
         hideJob?.cancel()
         hideJob = null
