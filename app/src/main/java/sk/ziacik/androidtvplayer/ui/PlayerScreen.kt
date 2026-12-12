@@ -494,7 +494,6 @@ fun PlayerScreen(
                 PlayerView(context).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    keepScreenOn = true
                     setKeepContentOnPlayerReset(true)
                     isFocusable = false
                     isFocusableInTouchMode = false
