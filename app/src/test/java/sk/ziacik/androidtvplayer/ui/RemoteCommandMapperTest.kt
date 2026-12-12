@@ -60,6 +60,7 @@ class RemoteCommandMapperTest {
     fun `only channel selection commands are enabled while credentials are required`() {
         assertTrue(RemoteCommand.ChannelUp.isChannelSelection())
         assertTrue(RemoteCommand.ChannelDown.isChannelSelection())
+        assertTrue(RemoteCommand.LastChannel.isChannelSelection())
         assertTrue(RemoteCommand.NumericDigit(2).isChannelSelection())
         assertFalse(RemoteCommand.TogglePlayback.isChannelSelection())
         assertFalse(RemoteCommand.Exit.isChannelSelection())
@@ -86,15 +87,21 @@ class RemoteCommandMapperTest {
     }
 
     @Test
-    fun `up and down open mini EPG while OSD is hidden`() {
-        assertEquals(
-            RemoteCommand.OpenMiniEpg,
-            mapper.map(KeyEvent.KEYCODE_DPAD_UP, false, FocusedControl.TIMELINE),
-        )
-        assertEquals(
-            RemoteCommand.OpenMiniEpg,
-            mapper.map(KeyEvent.KEYCODE_DPAD_DOWN, false, FocusedControl.PLAY_PAUSE),
-        )
+    fun `hidden live OSD maps arrows to channel navigation regardless of previous focus`() {
+        FocusedControl.entries.forEach { focus ->
+            assertEquals(RemoteCommand.ChannelUp, mapper.map(KeyEvent.KEYCODE_DPAD_UP, false, focus))
+            assertEquals(RemoteCommand.ChannelDown, mapper.map(KeyEvent.KEYCODE_DPAD_DOWN, false, focus))
+            assertEquals(RemoteCommand.OpenMiniEpg, mapper.map(KeyEvent.KEYCODE_DPAD_LEFT, false, focus))
+            assertEquals(RemoteCommand.LastChannel, mapper.map(KeyEvent.KEYCODE_DPAD_RIGHT, false, focus))
+        }
+    }
+
+    @Test
+    fun `archive retains hidden OSD navigation and seeking`() {
+        assertEquals(RemoteCommand.OpenMiniEpg, mapper.map(KeyEvent.KEYCODE_DPAD_UP, false, FocusedControl.TIMELINE, channelNavigation = false))
+        assertEquals(RemoteCommand.OpenMiniEpg, mapper.map(KeyEvent.KEYCODE_DPAD_DOWN, false, FocusedControl.TIMELINE, channelNavigation = false))
+        assertEquals(RemoteCommand.SeekBack, mapper.map(KeyEvent.KEYCODE_DPAD_LEFT, false, FocusedControl.TIMELINE, channelNavigation = false))
+        assertEquals(RemoteCommand.SeekForward, mapper.map(KeyEvent.KEYCODE_DPAD_RIGHT, false, FocusedControl.TIMELINE, channelNavigation = false))
     }
 
     @Test
