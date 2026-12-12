@@ -20,8 +20,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Increment both values together for a public release; changing this file publishes it.
-        versionCode = 8
-        versionName = "0.2.1"
+        versionCode = 9
+        versionName = "0.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
