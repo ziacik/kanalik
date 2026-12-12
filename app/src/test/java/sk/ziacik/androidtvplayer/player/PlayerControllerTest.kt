@@ -21,6 +21,33 @@ import sk.ziacik.androidtvplayer.resolver.StreamSource
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerControllerTest {
     @Test
+    fun `last channel toggles between two distinct selected channels`() = runTest {
+        val controller = PlayerController(
+            scope = this,
+            initialChannel = TvChannel.JEDNOTKA,
+            resolve = { channel -> fallbackResolution(channel) },
+            playerPort = FakePlayerPort(),
+        )
+        controller.start()
+        advanceUntilIdle()
+        assertTrue(!controller.lastChannel())
+        controller.selectChannel(TvChannel.DVOJKA)
+        advanceUntilIdle()
+        controller.selectChannel(TvChannel.DVOJKA)
+        assertTrue(controller.lastChannel())
+        advanceUntilIdle()
+        assertEquals(TvChannel.JEDNOTKA, controller.state.value.channel)
+        assertTrue(controller.lastChannel())
+        advanceUntilIdle()
+        assertEquals(TvChannel.DVOJKA, controller.state.value.channel)
+        controller.selectChannel(TvChannel.MARKIZA)
+        advanceUntilIdle()
+        assertTrue(controller.lastChannel())
+        advanceUntilIdle()
+        assertEquals(TvChannel.DVOJKA, controller.state.value.channel)
+    }
+
+    @Test
     fun `EPG lookup starts before media becomes ready`() = runTest {
         var requests = 0
         val player = FakePlayerPort()

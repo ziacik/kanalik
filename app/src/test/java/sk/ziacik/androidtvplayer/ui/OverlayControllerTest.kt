@@ -11,6 +11,20 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class OverlayControllerTest {
     @Test
+    fun `automatic channel banner remains non interactive until explicit show`() = runTest {
+        val controller = OverlayController(this)
+        controller.showUntilProgramTitleReady()
+        assertTrue(controller.isChannelBanner)
+        controller.onProgramTitleReady()
+        assertTrue(controller.isChannelBanner)
+        controller.show(OverlayController.OK_TIMEOUT_MS)
+        assertFalse(controller.isChannelBanner)
+        assertTrue(controller.visible.value)
+        controller.hide()
+        assertFalse(controller.isChannelBanner)
+    }
+
+    @Test
     fun `hides six seconds after normal show`() = runTest {
         val controller = OverlayController(this)
 

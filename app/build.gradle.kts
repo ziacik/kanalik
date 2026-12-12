@@ -19,9 +19,9 @@ android {
         applicationId = "sk.ziacik.androidtvplayer"
         minSdk = 26
         targetSdk = 37
-        // Increment both values together for a public release; changing this file publishes it. Retry after updater lint fix.
-        versionCode = 6
-        versionName = "0.1.5"
+        // Increment both values together for a public release; changing this file publishes it.
+        versionCode = 8
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

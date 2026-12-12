@@ -44,6 +44,7 @@ class PlayerController(
     val streamHost: StateFlow<String?> = mutableStreamHost.asStateFlow()
 
     private var currentChannel = initialChannel
+    private var previousChannelKey: String? = null
     private var activeProgram: ProgramMetadata? = null
     private var activePlaybackChannel: TvChannel? = null
     private var activeLoadId: Long? = null
@@ -57,6 +58,8 @@ class PlayerController(
     private var resolveGeneration = 0L
     private var nextLoadId = 0L
     private var archivePlayback = false
+    val isArchivePlayback: Boolean
+        get() = archivePlayback
     private var started = false
     private var released = false
 
@@ -142,6 +145,14 @@ class PlayerController(
 
     fun selectChannel(channel: TvChannel) = switchTo(channel)
 
+    fun lastChannel(): Boolean {
+        val previous = TvChannel.entries.firstOrNull { it.storageKey == previousChannelKey }
+            ?: return false
+        if (released || previous.storageKey == currentChannel.storageKey) return false
+        switchTo(previous)
+        return true
+    }
+
     fun playArchive(channel: TvChannel, program: ProgramMetadata) {
         if (released || !started || mutableState.value !is PlayerUiState.Ready) return
         val selectedChannel = TvChannel.entries
@@ -161,6 +172,7 @@ class PlayerController(
                 if (!acceptsArchiveResolve(generation)) return@launch
                 cancelNotice()
                 if (selectedChannel.storageKey != currentChannel.storageKey) {
+                    previousChannelKey = currentChannel.storageKey
                     onChannelSelected(selectedChannel)
                 }
                 currentChannel = selectedChannel
@@ -195,6 +207,7 @@ class PlayerController(
             return
         }
         cancelNotice()
+        previousChannelKey = currentChannel.storageKey
         currentChannel = channel
         onChannelSelected(channel)
         activeProgram = null

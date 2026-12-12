@@ -3,6 +3,7 @@ package sk.ziacik.androidtvplayer
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.media3.common.Player
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,13 @@ class MainActivity : ComponentActivity() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Hidden)
     private lateinit var playerController: PlayerController
+    private lateinit var playerPort: Media3PlayerPort
+    private var playbackActivityStarted = false
+    private val screenOnListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            updateScreenOn(player)
+        }
+    }
     private lateinit var appUpdater: GithubAppUpdater
     private var pendingUpdateAfterPermission: UpdateInfo? = null
 
@@ -69,7 +78,8 @@ class MainActivity : ComponentActivity() {
 
         appUpdater = GithubAppUpdater(this)
 
-        val playerPort = Media3PlayerPort(this)
+        playerPort = Media3PlayerPort(this)
+        playerPort.player.addListener(screenOnListener)
         val freeviewHttpClient = OkHttpFreeviewClient()
         val stvrHttpClient = OkHttpStvrClient()
         val stvrArchiveResolver = StvrArchiveResolver(stvrHttpClient)
@@ -198,10 +208,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        playbackActivityStarted = true
         playerController.start()
+        updateScreenOn(playerPort.player)
     }
 
     override fun onStop() {
+        playbackActivityStarted = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         playerController.stop()
         super.onStop()
     }
@@ -216,9 +230,24 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        playerPort.player.removeListener(screenOnListener)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         playerController.release()
         appScope.cancel()
         super.onDestroy()
+    }
+
+    private fun updateScreenOn(player: Player) {
+        val keepScreenOn = shouldKeepScreenOn(
+            activityStarted = playbackActivityStarted,
+            playWhenReady = player.playWhenReady,
+            playbackState = player.playbackState,
+        )
+        if (keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private fun requestOrInstallUpdate(info: UpdateInfo) {
@@ -256,3 +285,10 @@ class MainActivity : ComponentActivity() {
         const val CHANNELS_URL = "https://plainraw.com/json/cbc833011422"
     }
 }
+
+internal fun shouldKeepScreenOn(
+    activityStarted: Boolean,
+    playWhenReady: Boolean,
+    playbackState: Int,
+): Boolean = activityStarted && playWhenReady &&
+    (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
